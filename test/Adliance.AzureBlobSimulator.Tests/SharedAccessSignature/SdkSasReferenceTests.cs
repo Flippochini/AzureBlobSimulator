@@ -90,9 +90,8 @@ public class SdkSasReferenceTests(WebApplicationFactory<Program> factory) : Cont
 
     private BlobContainerClient CreateSharedKeyContainerClient(string accountKey)
     {
-        // The SDK treats the ports 10000-10012 as path-style endpoints (account name as first path segment), which is what the
-        // SAS middleware expects. The test server ignores host and port, so the requests still reach the simulator.
-        var containerUri = new Uri($"http://localhost:10000/{StorageAccountName}/{ContainerName}");
+        // AccountUri is path-style (account name as first path segment), which is what the SAS middleware expects.
+        var containerUri = new Uri(AccountUri, ContainerName);
         return new BlobContainerClient(containerUri, new StorageSharedKeyCredential(StorageAccountName, accountKey), CreateClientOptions());
     }
 

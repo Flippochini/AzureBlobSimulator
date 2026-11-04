@@ -1,6 +1,7 @@
 using Azure.Core.Pipeline;
 using Azure.Storage;
 using Azure.Storage.Blobs;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
@@ -13,6 +14,7 @@ public abstract class ControllerTestBase : IClassFixture<WebApplicationFactory<P
     protected readonly string TestStoragePath;
     protected readonly string StorageAccountName;
     protected readonly string StorageAccountKey;
+    protected readonly Uri AccountUri;
 
     protected ControllerTestBase(WebApplicationFactory<Program> factory)
     {
@@ -22,6 +24,8 @@ public abstract class ControllerTestBase : IClassFixture<WebApplicationFactory<P
 
         Factory = factory.WithWebHostBuilder(builder =>
         {
+            // Port 0 picks a free port, so test classes running in parallel don't collide.
+            builder.UseUrls("http://127.0.0.1:0");
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 config.Sources.Clear();
@@ -34,20 +38,30 @@ public abstract class ControllerTestBase : IClassFixture<WebApplicationFactory<P
             });
         });
 
+        // Use a real Kestrel server instead of the in-memory TestServer. TestServer does not populate
+        // IHttpRequestFeature.RawTarget, which Shared Key authentication needs to see the path exactly as the
+        // client encoded it (e.g. "%2C" vs. ","), so blobs with special characters would always fail to authenticate.
+        Factory.UseKestrel();
+
         var httpClient = Factory.CreateClient();
         var options = new BlobClientOptions
         {
             Transport = new HttpClientTransport(httpClient)
         };
 
+        // Kestrel listens on an IP address, so the SDK uses path-style URLs (account name as first path segment),
+        // just like it does for the storage emulator.
+        AccountUri = new Uri(httpClient.BaseAddress!, $"{StorageAccountName}/");
+
         var credential = new StorageSharedKeyCredential(StorageAccountName, StorageAccountKey);
-        BlobServiceClient = new BlobServiceClient(httpClient.BaseAddress!, credential, options);
+        BlobServiceClient = new BlobServiceClient(AccountUri, credential, options);
 
         Directory.CreateDirectory(TestStoragePath);
     }
 
     public virtual void Dispose()
     {
+        Factory.Dispose();
         if (Directory.Exists(TestStoragePath)) Directory.Delete(TestStoragePath, true);
     }
 }
