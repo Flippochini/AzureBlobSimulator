@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using Adliance.AzureBlobSimulator.Models;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 
 namespace Adliance.AzureBlobSimulator.Services;
@@ -48,11 +47,7 @@ public class SharedKeyAuthService(ILogger<SharedKeyAuthService> logger, IOptions
 
         if (providedSignature == expectedSignature)
         {
-            var pathSegments = request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (pathSegments is { Length: >= 1 } && pathSegments[0].Equals(accountName))
-            {
-                request.Path = new PathString("/" + string.Join('/', pathSegments.Skip(1))); // remove account from path (implicit string conversion would URL-decode again)
-            }
+            RequestPaths.RemoveAccountSegment(request, accountName);
             logger.LogDebug("SharedKey validated successfully for account \"{AccountName}\".", accountName);
             return true;
         }
@@ -118,7 +113,7 @@ public class SharedKeyAuthService(ILogger<SharedKeyAuthService> logger, IOptions
         // The spec requires the path "encoded exactly as it is in the URI", but request.Path is already decoded
         // (e.g. "%2C" becomes ","), so we take the path from the raw request target instead. Re-encoding the
         // decoded path is not an option, because clients differ in what they encode (e.g. "$logs" vs. "%24logs").
-        var resource = $"/{accountName}{GetEncodedPath(request)}";
+        var resource = $"/{accountName}{RequestPaths.GetEncodedPath(request)}";
 
         if (!request.QueryString.HasValue)
         {
@@ -140,26 +135,6 @@ public class SharedKeyAuthService(ILogger<SharedKeyAuthService> logger, IOptions
         }
 
         return resource;
-    }
-
-    private static string GetEncodedPath(HttpRequest request)
-    {
-        var rawTarget = request.HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
-
-        if (string.IsNullOrEmpty(rawTarget))
-        {
-            // no raw target available (e.g. a request created in code), the decoded path is the best we have
-            return request.PathBase.Add(request.Path).Value ?? "";
-        }
-
-        // absolute-form request target (e.g. "http://host/account/container"), only the path is relevant
-        if (!rawTarget.StartsWith('/') && Uri.TryCreate(rawTarget, UriKind.Absolute, out var uri))
-        {
-            return uri.AbsolutePath;
-        }
-
-        var queryStart = rawTarget.IndexOf('?');
-        return queryStart >= 0 ? rawTarget[..queryStart] : rawTarget;
     }
 
     private static string? GetHeaderValue(HttpRequest request, string headerName)
