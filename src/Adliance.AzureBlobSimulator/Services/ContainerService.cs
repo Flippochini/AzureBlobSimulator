@@ -194,7 +194,7 @@ public class ContainerService(IOptions<StorageOptions> options)
     }
 
     private static string GetBlobETagByFileInfo(FileInfo fileInfo)
-        => $"{fileInfo.Length}-{fileInfo.LastWriteTimeUtc.Ticks}";
+        => $"\"{fileInfo.Length}-{fileInfo.LastWriteTimeUtc.Ticks}\"";
 
     private Dictionary<string, string> BuildContainers()
     {

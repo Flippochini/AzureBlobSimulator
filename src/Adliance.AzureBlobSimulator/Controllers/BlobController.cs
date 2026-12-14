@@ -58,6 +58,7 @@ public class BlobController(ContainerService containerService) : ControllerBase
 
             if (!System.IO.File.Exists(path))
             {
+                Response.Headers["x-ms-error-code"] = "BlobNotFound";
                 return NotFound($"Blob \"{container}/{blob}\" not found.");
             }
 
@@ -97,6 +98,7 @@ public class BlobController(ContainerService containerService) : ControllerBase
 
             if (!System.IO.File.Exists(path))
             {
+                Response.Headers["x-ms-error-code"] = "BlobNotFound";
                 return NotFound($"Blob \"{container}/{blob}\" not found.");
             }
 
@@ -131,6 +133,7 @@ public class BlobController(ContainerService containerService) : ControllerBase
 
         if (!System.IO.File.Exists(path))
         {
+            Response.Headers["x-ms-error-code"] = "BlobNotFound";
             return NotFound($"Blob \"{container}/{blob}\" not found.");
         }
 
