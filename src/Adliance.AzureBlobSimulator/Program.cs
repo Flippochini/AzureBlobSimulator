@@ -1,7 +1,13 @@
+using Adliance.AzureBlobSimulator;
 using Adliance.AzureBlobSimulator.Attributes;
 using Adliance.AzureBlobSimulator.Middleware;
 using Adliance.AzureBlobSimulator.Models;
 using Adliance.AzureBlobSimulator.Services;
+
+if (args.Contains("--healthcheck"))
+{
+    return await HealthProbe.RunAsync();
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
@@ -26,7 +32,8 @@ app.MapGet("/health/{container}", ([ContainerName] string container, ContainerSe
     if (containerService.DoesContainerExist(container)) return Results.Ok("Container exists.");
     return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 });
-app.Run();
+await app.RunAsync();
+return 0;
 
 namespace Adliance.AzureBlobSimulator
 {
