@@ -11,5 +11,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 EXPOSE 80
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["dotnet", "Adliance.AzureBlobSimulator.dll", "--healthcheck"]
+
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Adliance.AzureBlobSimulator.dll"]
